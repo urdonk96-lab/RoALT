@@ -3242,49 +3242,54 @@ AkunTambahLogin(*) {
     loginGui.MarginY := 0
     BuatTeks(loginGui, 16, 12, 360, 20, "Log in to Roblox — the window closes itself", "s10 bold c" cTeks)
     BuatTeks(loginGui, 16, 34, 360, 16, "Close this window to cancel. 2FA works here.", "s8 norm c" cRedup)
-    loginWvc := WebView2.Add(loginGui, "x0 y56 w" 600 " h" 560, loginDir)
-    loginWv := loginWvc.CoreWebView2
-    loginWv.AddWebResourceRequestedFilter("*.roblox.com/*", 1)
-    loginWv.AddWebResourceRequestedFilter("*.roblox.com.*/*", 1)
-    loginWv.AddWebResourceRequestedFilter("*/*", 1)
-    loginWv.OnWebResourceRequested := LoginTangkap
-    loginWv.Navigate("https://www.roblox.com/login")
+    loginWvc := 0
+    loginWv := 0
     loginMulai := A_TickCount
     loginGui.OnEvent("Close", LoginBatal)
+    loginGui.OnEvent("Size", LoginSizeGui)
     loginGui.Show("w600 h616")
     Bingkai(loginGui.Hwnd)
+    WebView2.create(loginGui.Hwnd, LoginWebSiap, , loginDir)
     SetTimer(LoginCek, 1000)
+}
+
+; the WebView2 controller is ready: size it and open the Roblox login
+LoginWebSiap(wvc) {
+    global loginWvc, loginWv, loginGui
+    if !loginGui {
+        try wvc.Close()
+        return
+    }
+    loginWvc := wvc
+    loginWv := wvc.CoreWebView2
+    LoginAturUkuran()
+    try loginWv.Navigate("https://www.roblox.com/login")
+}
+
+; keep the browser area below the header text, filling the rest
+LoginAturUkuran() {
+    global loginWvc, loginGui
+    if !loginWvc
+        return
+    try {
+        loginGui.GetClientPos(,, &cw, &ch)
+        rc := Buffer(16, 0)
+        NumPut("Int", 0, "Int", Round(56 * D), "Int", cw, "Int", ch, rc)
+        loginWvc.Bounds := rc
+    }
+}
+
+LoginSizeGui(gui, minmax, w, h) {
+    LoginAturUkuran()
 }
 
 LoginBatal(*) {
     LoginTutup(false)
 }
 
-LoginTangkap(wvc, args) {
-    global loginCookie
-    try {
-        req := args.GetRawResponse()
-        if req.HasProperty("Headers") {
-            headers := req.GetProperty("Headers")
-            try {
-                sc := headers.GetProperty("Set-Cookie")
-                loop {
-                    val := ""
-                    try val := sc.GetProperty(A_Index)
-                    catch
-                        break
-                    if RegExMatch(val, "i)\.ROBLOSECURITY=([^;]+)", &m)
-                        loginCookie := m[1]
-                }
-            }
-        }
-    } catch {
-    }
-}
-
-; poll the sign-in status; when it is OK, save the cookie the browser holds
+; poll the browser's cookies; when .ROBLOSECURITY appears, add the account
 LoginCek() {
-    global loginGui, loginWv, loginMulai, loginCookie, loginCekN, loginSalahN
+    global loginGui, loginWv, loginMulai, loginCookie, loginCekN
     if !loginGui
         return
     if (A_TickCount - loginMulai > 300000) {   ; 5 minutes
@@ -3292,32 +3297,43 @@ LoginCek() {
         return
     }
     loginCekN += 1
-    if (loginCekN < 3)
+    if (loginWv = 0) {
+        if (loginCekN > 30) {   ; the browser never started
+            Toast("WebView2 could not start — use Add cookie instead", cMerah)
+            LoginTutup(true)
+        }
+        return
+    }
+    if (loginCookie != "")
+        return
+    if (loginCekN < 5)
         return
     loginCekN := 0
-    if (loginCookie != "") {
-        LoginTutup(false)
-        return
-    }
-    coba := ""
+    try loginWv.CookieManager.GetCookiesAsync("https://www.roblox.com").then(LoginCookies)
+}
+
+LoginCookies(list) {
+    global loginCookie
     try {
-        js := "(function(){try{var m=document.cookie.match(/\.ROBLOSECURITY=([^;]+)/);return m?m[1]:''}catch(e){return ''}})()"
-        loginWv.ExecuteScript(js, ComValue(0xD, 0))   ; VT_EMPTY handler
-        loginSalahN := 0
-    } catch as e {
-        loginSalahN += 1
-        if (loginSalahN > 5)
-            return
+        n := list.Count
+        Loop n {
+            c := list.GetValueAtIndex(A_Index - 1)
+            if (c.Name = ".ROBLOSECURITY" && c.Value != "") {
+                loginCookie := c.Value
+                break
+            }
+        }
     }
-    if (loginCookie != "") {
+    if (loginCookie != "")
         LoginTutup(false)
-        return
-    }
 }
 
 LoginTutup(batal) {
     global loginGui, loginWvc, loginWv, loginDir, loginCookie
     SetTimer(LoginCek, 0)
+    try loginWvc.Close()
+    loginWvc := 0
+    loginWv := 0
     try {
         if loginGui
             loginGui.Destroy()
