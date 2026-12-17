@@ -3079,6 +3079,13 @@ IsiDaftarAkun() {
     }
 }
 
+; double-click an account in the list -> queue its launch
+AkunKlikLuncir(ctl, item) {
+    if !(IsInteger(item) && item >= 1 && item <= akunDaftar.Length)
+        return
+    AkunAntreMulai(item)
+}
+
 AkunMenu(ctl, item, isRight, x, y) {
     if (!item || item > akunDaftar.Length)
         return
