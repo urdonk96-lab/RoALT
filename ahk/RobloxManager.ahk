@@ -3086,6 +3086,73 @@ AkunKlikLuncir(ctl, item) {
     AkunAntreMulai(item)
 }
 
+; the list row selected in the Accounts page (0 = none selected)
+AkunPilihan() {
+    sel := akunLv.GetNext(0)
+    if (!sel || sel > akunDaftar.Length) {
+        Toast("Select an account in the list first", cKuning)
+        return 0
+    }
+    return sel
+}
+
+; button handlers: they act on the selected account
+AkunLuncirTerpilih(*) {
+    i := AkunPilihan()
+    if i
+        AkunAntreMulai(i)
+}
+
+AkunAntreMulai(i := 0) {
+    global akunAntre, akunAntreWaktu
+    if (!i || i > akunDaftar.Length) {
+        i := AkunPilihan()
+        if !i
+            return
+    }
+    akunAntre.Push(i)
+    akunAntreWaktu := A_TickCount
+    Toast("Queueing launch for " akunDaftar[i].alias " (" akunAntre.Length " in queue)", cKuning)
+}
+
+AkunVerifikasi(*) {
+    sel := akunLv.GetNext(0)
+    if (sel && sel <= akunDaftar.Length) {
+        nama := AkunCek(sel)
+        Toast(nama != "" ? nama ": cookie OK" : "Cookie invalid or expired", nama != "" ? cHijau : cMerah)
+        return
+    }
+    n := akunDaftar.Length
+    if !n {
+        Toast("No accounts yet", cKuning)
+        return
+    }
+    ok := 0
+    for i, a in akunDaftar {
+        if (AkunCek(i) != "")
+            ok += 1
+    }
+    Toast(ok " / " n " cookies still valid", ok = n ? cHijau : cKuning)
+}
+
+AkunAturTarget(*) {
+    i := AkunPilihan()
+    if !i
+        return
+    a := akunDaftar[i]
+    if !Tanya(&t, "Set target", "Game for " a.alias ": place ID, game URL or share link (empty = home)", a.target, 560)
+        return
+    t := Trim(t)
+    if (t != "" && !RegExMatch(t, "i)^(\d+|roblox://|https?://)")) {
+        Toast("That does not look like a game link", cMerah)
+        return
+    }
+    akunDaftar[i].target := t
+    AkunSimpan()
+    IsiDaftarAkun()
+    Toast("Target saved for " a.alias, cHijau)
+}
+
 AkunMenu(ctl, item, isRight, x, y) {
     if (!item || item > akunDaftar.Length)
         return
@@ -3290,8 +3357,13 @@ AkunGantiNama(i) {
     Toast("Renamed to " nama, cHijau)
 }
 
-AkunHapus(i) {
+AkunHapus(i := 0) {
     global akunDaftar
+    if (!i || i > akunDaftar.Length) {
+        i := AkunPilihan()
+        if !i
+            return
+    }
     if !Yakin("Delete account?", akunDaftar[i].alias " will be removed (its cookie stays valid in Roblox).", "Delete")
         return
     nama := akunDaftar[i].alias
@@ -3299,13 +3371,6 @@ AkunHapus(i) {
     AkunSimpan()
     IsiDaftarAkun()
     Toast("Deleted " nama, cKuning)
-}
-
-AkunAntreMulai(i) {
-    global akunAntre, akunAntreWaktu
-    akunAntre.Push(i)
-    akunAntreWaktu := A_TickCount
-    Toast("Queueing launch for " akunDaftar[i].alias " (" akunAntre.Length " in queue)", cKuning)
 }
 
 ; one launch per second so two clients never start at the same moment
