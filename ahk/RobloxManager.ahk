@@ -3569,6 +3569,13 @@ LepasKunciLogin() {
     }
 }
 
+; delete the temporary WebView2 login profile folder if one is left behind
+HapusFolderLogin() {
+    global loginDir
+    if (loginDir != "" && DirExist(loginDir))
+        try DirDelete(loginDir, true)
+}
+
 ; =====================================================================
 ;  Auth helpers (authentication ticket, 2FA, share links, JSON bits)
 ; =====================================================================
