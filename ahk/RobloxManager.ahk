@@ -3071,11 +3071,11 @@ AkunSimpan() {
 }
 
 IsiDaftarAkun() {
-    akunLv.Delete()
+    lvAkun.Delete()
     for i, a in akunDaftar {
         cek := (a.cookie != "") ? "OK" : "no cookie"
         target := (a.target = "") ? "—" : ((StrLen(a.target) > 24) ? SubStr(a.target, 1, 24) "…" : a.target)
-        akunLv.Add("", i, a.alias, a.user, target, cek)
+        lvAkun.Add("", i, a.alias, a.user, target, cek)
     }
 }
 
@@ -3088,7 +3088,7 @@ AkunKlikLuncir(ctl, item) {
 
 ; the list row selected in the Accounts page (0 = none selected)
 AkunPilihan() {
-    sel := akunLv.GetNext(0)
+    sel := lvAkun.GetNext(0)
     if (!sel || sel > akunDaftar.Length) {
         Toast("Select an account in the list first", cKuning)
         return 0
@@ -3116,7 +3116,7 @@ AkunAntreMulai(i := 0) {
 }
 
 AkunVerifikasi(*) {
-    sel := akunLv.GetNext(0)
+    sel := lvAkun.GetNext(0)
     if (sel && sel <= akunDaftar.Length) {
         nama := AkunCek(sel)
         Toast(nama != "" ? nama ": cookie OK" : "Cookie invalid or expired", nama != "" ? cHijau : cMerah)
